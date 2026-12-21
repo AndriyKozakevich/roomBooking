@@ -1,8 +1,10 @@
+using MeetingRoomBooking.Application.Exceptions;
 using MeetingRoomBooking.Application.Interfaces;
 using MeetingRoomBooking.Domain.Entities;
 using MeetingRoomBooking.Domain.Enums;
 using MeetingRoomBooking.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace MeetingRoomBooking.Infrastructure.Repositories;
 
@@ -38,6 +40,19 @@ internal sealed class BookingRepository(AppDbContext context) : IBookingReposito
     public async Task AddAsync(Booking booking, CancellationToken cancellationToken) =>
         await context.Bookings.AddAsync(booking, cancellationToken);
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) =>
-        context.SaveChangesAsync(cancellationToken);
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+               { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: "EX_Bookings_NoActiveOverlap" })
+        {
+            foreach (var entry in ex.Entries)
+                entry.State = EntityState.Detached;
+
+            throw new BookingConflictException(ex);
+        }
+    }
 }
