@@ -1,0 +1,30 @@
+name: meeting-room-booking
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: MeetingRoomBooking.API/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ServeAngular: "true"
+      RunMigrations: "true"
+      ConnectionStrings__DefaultConnection: "Host=db;Database=MeetingRoomBooking;Username=booking_app;Password=${BOOKING_DB_PASSWORD:-local_booking_only}"
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: MeetingRoomBooking
+      POSTGRES_USER: booking_app
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD:-local_booking_only}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U booking_app -d MeetingRoomBooking"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+volumes:
+  pgdata:

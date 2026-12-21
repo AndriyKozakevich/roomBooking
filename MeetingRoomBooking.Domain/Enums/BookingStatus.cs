@@ -2,6 +2,6 @@ namespace MeetingRoomBooking.Domain.Enums;
 
 public enum BookingStatus
 {
-    Active,
-    Cancelled
+    Active = 0,
+    Cancelled = 1
 }

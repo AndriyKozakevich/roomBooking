@@ -1,0 +1,206 @@
+﻿<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+        <rect width="34" height="34" rx="10" fill="#255fea" />
+        <path
+          d="M9 25V10h16v15M13 25V14l8-2v13"
+          fill="none"
+          stroke="white"
+          stroke-width="2.2"
+          stroke-linejoin="round"
+        /></svg
+      >Meeting Room Booking
+    </div>
+    <span class="zone"
+      ><svg
+        viewBox="0 0 20 20"
+        width="17"
+        height="17"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        aria-hidden="true"
+      >
+        <circle cx="10" cy="10" r="8" />
+        <path d="M10 5v5l3 2" />
+      </svg>
+      All times UTC</span
+    >
+  </div>
+</header>
+<main class="wrap">
+  <h1>Room schedule</h1>
+  <p>Check availability and reserve a meeting room.</p>
+  <fieldset class="filters" [disabled]="loading() || saving() || !room()">
+    <label
+      >Meeting room
+      <select #picker (change)="select(rooms()[picker.selectedIndex], date())">
+        @for (item of rooms(); track item.id) {
+          <option [selected]="item.id === room()?.id">{{ item.name }}</option>
+        }
+      </select>
+    </label>
+    <label
+      >Date (UTC)
+      <input
+        #day
+        type="date"
+        min="0001-01-01"
+        max="9999-12-31"
+        [value]="date()"
+        (change)="changeDate(day)"
+        (blur)="day.value = date()"
+      />
+    </label>
+    <div class="nav">
+      <button aria-label="Previous day" [disabled]="date() === '0001-01-01'" (click)="move(-1)">
+        ‹
+      </button>
+      <button (click)="today()">Today</button>
+      <button aria-label="Next day" [disabled]="date() === '9999-12-31'" (click)="move(1)">
+        ›
+      </button>
+    </div>
+  </fieldset>
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  }
+  @if (notice()) {
+    <div class="success" role="status">{{ notice() }}</div>
+  }
+  <div class="columns">
+    <section class="card">
+      <div class="heading">
+        <h2>{{ date() + 'T00:00:00Z' | date: 'EEEE, MMMM d, y' : 'UTC' }}</h2>
+        @if (!loading() && !loadError() && room()) {
+          <span class="count"
+            >{{ bookings().length }} {{ bookings().length === 1 ? 'booking' : 'bookings' }}</span
+          >
+        }
+      </div>
+      @if (loading()) {
+        <p class="center" role="status">Loading {{ room() ? 'schedule' : 'rooms' }}…</p>
+      } @else if (loadError()) {
+        <div class="center" role="alert">
+          <p>{{ loadError() }}</p>
+          <button (click)="load()">Try again</button>
+        </div>
+      } @else if (!room()) {
+        <p class="center">No rooms available.</p>
+      } @else if (!bookings().length) {
+        <div class="center">
+          <svg width="130" height="98" viewBox="0 0 130 98" fill="none" aria-hidden="true">
+            <ellipse cx="65" cy="88" rx="47" ry="5" fill="#e9effb" />
+            <g transform="rotate(-8 60 47)">
+              <rect
+                x="27"
+                y="16"
+                width="73"
+                height="64"
+                rx="10"
+                fill="#e2edff"
+                stroke="#588bf4"
+                stroke-width="2"
+              />
+              <path d="M28 35h71" stroke="#588bf4" stroke-width="2" />
+              <path
+                d="M45 10v13m37-13v13"
+                stroke="#275aca"
+                stroke-width="5"
+                stroke-linecap="round"
+              />
+              <path
+                d="M44 48h40M44 61h24"
+                stroke="#92b5fa"
+                stroke-width="6"
+                stroke-dasharray="7 10"
+              />
+            </g>
+            <circle cx="92" cy="69" r="19" fill="#2563eb" stroke="white" stroke-width="4" />
+            <path d="m84 69 5 5 10-11" stroke="white" stroke-width="3" stroke-linecap="round" />
+          </svg>
+          <h3>No bookings yet</h3>
+          <p>{{ room()?.name }} is free all day.</p>
+        </div>
+      } @else {
+        <table aria-label="Active bookings">
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>Meeting</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of bookings(); track b.id) {
+              <tr>
+                <td>
+                  @if (!b.startTimeUtc.startsWith(date())) {
+                    <small>{{ b.startTimeUtc.slice(0, 10) }}</small>
+                  }
+                  {{ b.startTimeUtc | date: 'HH:mm' : 'UTC' }} –
+                  {{ b.endTimeUtc | date: 'HH:mm' : 'UTC' }}
+                  @if (!b.endTimeUtc.startsWith(date())) {
+                    <small>Ends {{ b.endTimeUtc.slice(0, 10) }}</small>
+                  }
+                </td>
+                <td>{{ b.title }}</td>
+                <td>
+                  @if (confirming() === b.id) {
+                    <button class="danger" [disabled]="saving()" (click)="cancel(b.id)">
+                      Confirm
+                    </button>
+                    <button class="link" [disabled]="saving()" (click)="confirming.set(null)">
+                      Keep
+                    </button>
+                  } @else {
+                    <button
+                      class="link"
+                      [disabled]="saving()"
+                      (click)="confirming.set(b.id)"
+                      [attr.aria-label]="'Cancel ' + b.title"
+                    >
+                      Cancel
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+    <form class="card" [formGroup]="form" (ngSubmit)="create()">
+      <h2>New booking</h2>
+      <p>{{ room()?.name }} · {{ date() + 'T00:00:00Z' | date: 'MMM d, y' : 'UTC' }}</p>
+      <fieldset [disabled]="!room() || loading() || saving() || !!loadError()">
+        <label
+          >Meeting title<input
+            formControlName="title"
+            maxlength="200"
+            placeholder="e.g. Design review"
+        /></label>
+        @if (form.controls.title.touched && form.controls.title.invalid) {
+          <small>Enter a meeting title.</small>
+        }
+        <div class="times">
+          <label>Start time<input type="time" formControlName="start" /></label>
+          <label>End time<input type="time" formControlName="end" /></label>
+        </div>
+        <label class="check"
+          ><input type="checkbox" formControlName="overnight" /> Ends the next day</label
+        >
+        @if (form.hasError('interval') && form.controls.end.value) {
+          <small>End time must be after start time.</small>
+        }
+        @if (!form.controls.start.value || !form.controls.end.value) {
+          <small>Enter both times.</small>
+        }
+        <button class="primary" [disabled]="form.invalid">
+          {{ saving() ? 'Saving…' : 'Book room' }}
+        </button>
+      </fieldset>
+    </form>
+  </div>
+</main>

@@ -13,8 +13,6 @@ public sealed class BookingService(IRoomRepository rooms, IBookingRepository boo
         GetBookingsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Date == default)
-            throw new ValidationException("A booking date is required.");
 
         await EnsureRoomExistsAsync(request.RoomId, cancellationToken);
         var schedule = await bookings.GetActiveForDateAsync(request.RoomId, request.Date, cancellationToken);

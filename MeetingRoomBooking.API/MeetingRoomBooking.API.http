@@ -1,6 +1,26 @@
-@MeetingRoomBooking.API_HostAddress = http://localhost:5002
+@host = http://localhost:5002
+@roomId = -1
+@date = 2026-12-25
 
-GET {{MeetingRoomBooking.API_HostAddress}}/weatherforecast/
-Accept: application/json
+GET {{host}}/openapi/v1.json
 
 ###
+GET {{host}}/api/rooms
+
+###
+GET {{host}}/api/rooms/{{roomId}}/bookings?date={{date}}
+
+###
+# @name createBooking
+POST {{host}}/api/bookings
+Content-Type: application/json
+
+{
+  "roomId": {{roomId}},
+  "title": "Daily Standup",
+  "startTimeUtc": "{{date}}T09:00:00Z",
+  "endTimeUtc": "{{date}}T09:30:00Z"
+}
+
+###
+DELETE {{host}}/api/bookings/{{createBooking.response.body.$.id}}
